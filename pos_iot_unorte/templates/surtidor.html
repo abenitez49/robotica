@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Surtidor POS - Estación de Servicio</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body {
+            background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+            color: #f8fafc;
+            min-height: 100vh;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            display: flex;
+            flex-direction: column;
+        }
+        .top-bar {
+            background: rgba(15, 23, 42, 0.85);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            padding: 12px 20px;
+            font-size: 0.95rem;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+        }
+        .pos-card {
+            background: #1e293b;
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 18px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.45);
+            max-width: 460px;
+            width: 100%;
+            margin: auto;
+            padding: 24px;
+        }
+        .form-select-pos {
+            background-color: #0f172a;
+            color: #ffffff;
+            border: 2px solid #334155;
+            border-radius: 12px;
+            font-size: 1.15rem;
+            font-weight: 600;
+            padding: 14px;
+        }
+        .form-select-pos:focus {
+            background-color: #0f172a;
+            color: #ffffff;
+            border-color: #38bdf8;
+            box-shadow: 0 0 0 0.25rem rgba(56, 189, 248, 0.25);
+        }
+        .monto-display {
+            background-color: #0f172a;
+            border: 2px solid #38bdf8;
+            border-radius: 12px;
+            padding: 14px 18px;
+            font-size: 1.8rem;
+            font-weight: 700;
+            color: #38bdf8;
+            text-align: right;
+            cursor: pointer;
+            user-select: none;
+            transition: all 0.2s;
+        }
+        .monto-display:hover {
+            background-color: #162238;
+        }
+        .litros-box {
+            background: rgba(16, 185, 129, 0.12);
+            border: 1px solid rgba(16, 185, 129, 0.4);
+            border-radius: 12px;
+            padding: 14px;
+            text-align: center;
+        }
+        .litros-valor {
+            font-size: 1.9rem;
+            font-weight: 800;
+            color: #34d399;
+            line-height: 1.1;
+        }
+        /* Teclado numérico desplegable */
+        .keypad-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+            margin-top: 12px;
+            background: #0f172a;
+            padding: 12px;
+            border-radius: 14px;
+            border: 1px solid #334155;
+        }
+        .key-btn {
+            background: #1e293b;
+            color: #f8fafc;
+            border: 1px solid #334155;
+            border-radius: 10px;
+            padding: 12px 0;
+            font-size: 1.25rem;
+            font-weight: 700;
+            transition: transform 0.08s, background 0.15s;
+        }
+        .key-btn:active {
+            transform: scale(0.95);
+            background: #38bdf8;
+            color: #0f172a;
+        }
+        .key-btn-clear {
+            background: rgba(239, 68, 68, 0.2);
+            color: #f87171;
+            border-color: rgba(239, 68, 68, 0.4);
+        }
+        .key-btn-ok {
+            background: #0284c7;
+            color: #ffffff;
+            border-color: #38bdf8;
+        }
+        .status-banner {
+            border-radius: 12px;
+            padding: 12px 15px;
+            font-weight: 600;
+            font-size: 0.95rem;
+            text-align: center;
+            transition: all 0.3s ease;
+        }
+        .status-waiting {
+            background: rgba(245, 158, 11, 0.15);
+            border: 1px solid rgba(245, 158, 11, 0.45);
+            color: #fbbf24;
+        }
+        .status-approved {
+            background: rgba(16, 185, 129, 0.2);
+            border: 1px solid #10b981;
+            color: #34d399;
+        }
+        .status-rejected {
+            background: rgba(239, 68, 68, 0.2);
+            border: 1px solid #ef4444;
+            color: #f87171;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- BARRA SUPERIOR: FECHA IZQ / HORA DER -->
+    <div class="top-bar d-flex justify-content-between align-items-center">
+        <div id="fechaActual">--/--/----</div>
+        <div class="text-info small text-uppercase d-none d-sm-block">Surtidor #01</div>
+        <div id="horaActual">--:--:--</div>
+    </div>
+
+    <!-- CONTENEDOR CENTRAL -->
+    <div class="container py-3 d-flex flex-grow-1 align-items-center justify-content-center">
+        <div class="pos-card">
+            <h5 class="text-center text-uppercase text-secondary mb-3" style="letter-spacing: 1px; font-size: 0.85rem;">
+                Despacho de Combustible
+            </h5>
+
+            <!-- 1. CUADRO SELECCIONABLE DE COMBUSTIBLE -->
+            <div class="mb-3">
+                <label for="selectCombustible" class="form-label text-light small fw-semibold">
+                    Tipo de Combustible (Ref. Petropar)
+                </label>
+                <select id="selectCombustible" class="form-select form-select-pos" onchange="actualizarYEnviarOrden()">
+                    <option value="Nafta 88" data-precio="6690">Nafta 88 — G. 6.690 / L</option>
+                    <option value="Nafta 93" data-precio="7190" selected>Nafta 93 — G. 7.190 / L</option>
+                    <option value="Nafta 97" data-precio="8690">Nafta 97 — G. 8.690 / L</option>
+                    <option value="Diésel Común" data-precio="8690">Diésel (común) — G. 8.690 / L</option>
+                    <option value="Diésel Aditivado/Premium" data-precio="11095">Diésel (aditivado/premium) — G. 11.095 / L</option>
+                </select>
+            </div>
+
+            <!-- 2. CUADRO DE MONTO EN GS (DESPLIEGA TECLADO NUMÉRICO) -->
+            <div class="mb-3">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                    <label class="form-label text-light small fw-semibold mb-0">Monto a Cargar (Gs.)</label>
+                    <span class="text-info small" style="cursor:pointer;" onclick="toggleTeclado()">⌨️ Teclado</span>
+                </div>
+                <div id="montoDisplay" class="monto-display" onclick="toggleTeclado()">
+                    Gs. 50.000
+                </div>
+
+                <!-- TECLADO NUMÉRICO DESPLEGABLE -->
+                <div id="tecladoNumerico" class="keypad-grid d-none">
+                    <button type="button" class="key-btn" onclick="agregarDigito('1')">1</button>
+                    <button type="button" class="key-btn" onclick="agregarDigito('2')">2</button>
+                    <button type="button" class="key-btn" onclick="agregarDigito('3')">3</button>
+                    <button type="button" class="key-btn" onclick="agregarDigito('4')">4</button>
+                    <button type="button" class="key-btn" onclick="agregarDigito('5')">5</button>
+                    <button type="button" class="key-btn" onclick="agregarDigito('6')">6</button>
+                    <button type="button" class="key-btn" onclick="agregarDigito('7')">7</button>
+                    <button type="button" class="key-btn" onclick="agregarDigito('8')">8</button>
+                    <button type="button" class="key-btn" onclick="agregarDigito('9')">9</button>
+                    <button type="button" class="key-btn key-btn-clear" onclick="borrarTodo()">C</button>
+                    <button type="button" class="key-btn" onclick="agregarDigito('0')">0</button>
+                    <button type="button" class="key-btn" onclick="agregarTripleCero()">000</button>
+                    <button type="button" class="key-btn key-btn-clear" onclick="borrarUltimo()">⌫</button>
+                    <button type="button" class="key-btn key-btn-ok" style="grid-column: span 2;" onclick="confirmarTeclado()">Listo ✓</button>
+                </div>
+            </div>
+
+            <!-- 3. EQUIVALENTE EN LITROS -->
+            <div class="litros-box mb-3">
+                <div class="text-uppercase small text-light opacity-75">Equivalente a despachar</div>
+                <div class="litros-valor"><span id="litrosCalculados">6.95</span> L</div>
+                <div class="small text-light opacity-75 mt-1" id="detalleTarifa">Precio: G. 7.190 / litro</div>
+            </div>
+
+            <!-- ESTADO EN TIEMPO REAL DEL LECTOR RFID -->
+            <div id="statusBanner" class="status-banner status-waiting">
+                🟡 Acerque tarjeta de playero para autorizar
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let montoActual = 50000;
+        let ultimoEstadoConocido = "";
+
+        // 1. Reloj y fecha en tiempo real
+        function actualizarReloj() {
+            const ahora = new Date();
+            const opcionesFecha = { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' };
+            document.getElementById('fechaActual').innerText = ahora.toLocaleDateString('es-PY', opcionesFecha);
+            document.getElementById('horaActual').innerText = ahora.toLocaleTimeString('es-PY', { hour12: false });
+        }
+        setInterval(actualizarReloj, 1000);
+        actualizarReloj();
+
+        // 2. Teclado numérico desplegable
+        function toggleTeclado() {
+            document.getElementById('tecladoNumerico').classList.toggle('d-none');
+        }
+
+        function confirmarTeclado() {
+            document.getElementById('tecladoNumerico').classList.add('d-none');
+            actualizarYEnviarOrden();
+        }
+
+        function agregarDigito(d) {
+            const nuevo = parseInt(String(montoActual) + d, 10);
+            if (nuevo <= 10000000) {
+                montoActual = nuevo;
+                recalcularLitros();
+            }
+        }
+
+        function agregarTripleCero() {
+            if (montoActual > 0 && montoActual <= 10000) {
+                montoActual = montoActual * 1000;
+                recalcularLitros();
+            }
+        }
+
+        function borrarUltimo() {
+            const texto = String(montoActual);
+            montoActual = texto.length > 1 ? parseInt(texto.slice(0, -1), 10) : 0;
+            recalcularLitros();
+        }
+
+        function borrarTodo() {
+            montoActual = 0;
+            recalcularLitros();
+        }
+
+        // 3. Cálculo de litros según Petropar
+        function recalcularLitros() {
+            const select = document.getElementById('selectCombustible');
+            const precio = parseFloat(select.options[select.selectedIndex].getAttribute('data-precio'));
+            const litros = montoActual > 0 ? (montoActual / precio).toFixed(2) : "0.00";
+
+            document.getElementById('montoDisplay').innerText = `Gs. ${montoActual.toLocaleString('es-PY')}`;
+            document.getElementById('litrosCalculados').innerText = litros;
+            document.getElementById('detalleTarifa').innerText = `Tarifa: G. ${precio.toLocaleString('es-PY')} / litro`;
+        }
+
+        // 4. Enviar la orden preparada al servidor FastAPI
+        async function actualizarYEnviarOrden() {
+            recalcularLitros();
+            const combustible = document.getElementById('selectCombustible').value;
+            try {
+                await fetch('/api/orden-surtidor', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ combustible, monto: montoActual })
+                });
+            } catch (e) {
+                console.error("Error enviando orden al servidor:", e);
+            }
+        }
+
+        // 5. Consultar cada 1 segundo si el playero ya pasó la tarjeta RFID
+        async function consultarEstadoRFID() {
+            try {
+                const res = await fetch('/api/orden-surtidor/estado');
+                const data = await res.json();
+                const banner = document.getElementById('statusBanner');
+
+                const firma = `${data.estado}-${data.ultima_actualizacion}-${data.uid}`;
+                if (firma === ultimoEstadoConocido) return;
+                ultimoEstadoConocido = firma;
+
+                if (data.estado === 'APROBADO') {
+                    banner.className = 'status-banner status-approved';
+                    banner.innerHTML = `✅ AUTORIZADO (${data.playero})<br><small>${data.combustible} • Gs. ${data.monto.toLocaleString('es-PY')} (${data.litros} L)</small>`;
+                } else if (data.estado === 'RECHAZADO') {
+                    banner.className = 'status-banner status-rejected';
+                    banner.innerHTML = `⛔ ${data.mensaje}`;
+                } else {
+                    banner.className = 'status-banner status-waiting';
+                    banner.innerHTML = `🟡 ${data.mensaje}`;
+                }
+            } catch (e) {
+                console.error("Esperando conexión con el servidor...");
+            }
+        }
+
+        // Inicializar orden por defecto y activar polling en tiempo real
+        actualizarYEnviarOrden();
+        setInterval(consultarEstadoRFID, 1000);
+    </script>
+</body>
+</html>

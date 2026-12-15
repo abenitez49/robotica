@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Machine Learning & Predicción de Demanda</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body {
+            background-color: #f4f6f9;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+        }
+        .navbar-brand {
+            font-weight: 700;
+            letter-spacing: 0.4px;
+        }
+        .card-header-dark {
+            background-color: #1e293b;
+            color: #ffffff;
+            font-weight: 600;
+        }
+        .kpi-card {
+            border: none;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+            height: 100%;
+        }
+        .kpi-valor {
+            font-size: 1.6rem;
+            font-weight: 700;
+            color: #0f172a;
+        }
+        .table th {
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            color: #334155;
+        }
+        .table td {
+            vertical-align: middle;
+            font-size: 0.92rem;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- BARRA SUPERIOR CON NAVEGACIÓN -->
+    <nav class="navbar navbar-dark bg-dark px-4 py-3 shadow-sm">
+        <div class="container-fluid d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <span class="navbar-brand mb-0 h1">Analítica Predictiva & Machine Learning</span>
+            <div class="d-flex align-items-center gap-2">
+                <a href="/" class="btn btn-outline-light btn-sm">Reportes Operativos</a>
+                <a href="/ml" class="btn btn-info btn-sm fw-semibold">Vista Machine Learning</a>
+                <span id="badgeEstadoML" class="badge bg-success ms-2">Modelo Activo</span>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container-fluid px-4 py-4">
+
+        <!-- KPIs DE MACHINE LEARNING -->
+        <div class="row g-3 mb-4">
+            <div class="col-md-3">
+                <div class="card kpi-card p-3">
+                    <div class="text-muted small fw-semibold text-uppercase">Proyección Próx. 10 Despachos</div>
+                    <div class="kpi-valor text-primary" id="mlProyGs">Gs. 0</div>
+                    <div class="small text-secondary mt-1" id="mlProyLitros">Estimado: 0.00 L (Regresión Lineal)</div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card kpi-card p-3">
+                    <div class="text-muted small fw-semibold text-uppercase">Ticket Promedio / Carga</div>
+                    <div class="kpi-valor text-success" id="mlTicketProm">Gs. 0</div>
+                    <div class="small text-secondary mt-1" id="mlLitrosProm">Media: 0.00 L por vehículo</div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card kpi-card p-3">
+                    <div class="text-muted small fw-semibold text-uppercase">Tendencia & Ajuste (R²)</div>
+                    <div class="kpi-valor" id="mlTendencia">Estable</div>
+                    <div class="small text-secondary mt-1" id="mlR2">Coeficiente R²: 0.00 • Próx: 0.00 L</div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card kpi-card p-3">
+                    <div class="text-muted small fw-semibold text-uppercase">Combustible Líder & Stock</div>
+                    <div class="kpi-valor text-info" id="mlCombustibleEstrella">---</div>
+                    <div class="small text-secondary mt-1" id="mlAutonomiaTanque">Autonomía tanque ref. (5.000 L): 100%</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- GRÁFICOS PREDICTIVOS -->
+        <div class="row g-4 mb-4">
+            <div class="col-lg-8">
+                <div class="card shadow-sm border-0 h-100">
+                    <div class="card-header card-header-dark py-3 d-flex justify-content-between align-items-center">
+                        <span>Regresión Lineal: Litros Despachados vs. Línea de Tendencia</span>
+                        <span class="small text-info" id="subtituloTendencia">Entrenado con despachos aprobados</span>
+                    </div>
+                    <div class="card-body">
+                        <canvas id="graficoTendencia" style="max-height: 280px;"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-4">
+                <div class="card shadow-sm border-0 h-100">
+                    <div class="card-header card-header-dark py-3">
+                        Participación de Demanda por Combustible (%)
+                    </div>
+                    <div class="card-body d-flex align-items-center justify-content-center">
+                        <canvas id="graficoParticipacion" style="max-height: 260px;"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- TABLAS DE RENDIMIENTO POR PLAYERO Y DETECCIÓN DE ANOMALÍAS (Z-SCORE) -->
+        <div class="row g-4">
+            <div class="col-lg-5">
+                <div class="card shadow-sm border-0 h-100">
+                    <div class="card-header card-header-dark py-3">
+                        Métricas de Productividad por Playero
+                    </div>
+                    <div class="card-body">
+                        <div class="table-responsive">
+                            <table class="table table-hover table-bordered align-middle mb-0">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>Playero</th>
+                                        <th>Cargas</th>
+                                        <th>Litros</th>
+                                        <th>Ticket Prom.</th>
+                                        <th>Total (Gs.)</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tablaRendimientoPlayeros"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-7">
+                <div class="card shadow-sm border-0 h-100">
+                    <div class="card-header card-header-dark py-3 d-flex justify-content-between align-items-center">
+                        <span>Detección Estadística de Despachos Atípicos (Z-Score)</span>
+                        <span class="small text-light opacity-75">Umbral: |Z| ≥ 1.5 σ</span>
+                    </div>
+                    <div class="card-body">
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle mb-0">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>ID</th>
+                                        <th>Playero</th>
+                                        <th>Combustible</th>
+                                        <th>Litros</th>
+                                        <th>Monto</th>
+                                        <th>Z-Score</th>
+                                        <th>Clasificación ML</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tablaAnomalias"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        let chartTendencia = null;
+        let chartParticipacion = null;
+
+        async function cargarMetricasML() {
+            try {
+                const res = await fetch('/api/ml_metrics');
+                const data = await res.json();
+
+                document.getElementById('mlProyGs').innerText = `Gs. ${Number(data.proyeccion_10_despachos_gs).toLocaleString('es-PY')}`;
+                document.getElementById('mlProyLitros').innerText = `Estimado: ${Number(data.proyeccion_10_despachos_litros).toFixed(2)} L (Próx. 10 cargas)`;
+
+                document.getElementById('mlTicketProm').innerText = `Gs. ${Number(data.ticket_promedio_gs).toLocaleString('es-PY')}`;
+                document.getElementById('mlLitrosProm').innerText = `Media: ${Number(data.litros_promedio_op).toFixed(2)} L por despacho`;
+
+                document.getElementById('mlTendencia').innerText = String(data.tendencia || 'Estable').replace(/[↑↓→]/g, '').trim();
+                document.getElementById('mlR2').innerText = `R²: ${data.r2_modelo} • Próx. carga: ${Number(data.proyeccion_proximo_despacho_litros).toFixed(2)} L`;
+
+                document.getElementById('mlCombustibleEstrella').innerText = data.combustible_estrella;
+                document.getElementById('mlAutonomiaTanque').innerText = `Stock tanque ref. (5.000 L): ${data.autonomia_tanque_pct}%`;
+
+                renderizarGraficoTendencia(data.serie_historica || []);
+                renderizarGraficoParticipacion(data.por_combustible || []);
+                renderizarTablaPlayeros(data.por_playero || []);
+                renderizarTablaAnomalias(data.anomalias || []);
+            } catch (e) {
+                console.error("Error cargando métricas ML:", e);
+            }
+        }
+
+        function renderizarGraficoTendencia(serie) {
+            const labels = serie.map(p => `#${p.id}`);
+            const litrosReales = serie.map(p => p.litros);
+            const lineaTendencia = serie.map(p => p.tendencia_litros);
+
+            const ctx = document.getElementById('graficoTendencia').getContext('2d');
+            if (chartTendencia) {
+                chartTendencia.data.labels = labels;
+                chartTendencia.data.datasets[0].data = litrosReales;
+                chartTendencia.data.datasets[1].data = lineaTendencia;
+                chartTendencia.update();
+                return;
+            }
+
+            chartTendencia = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        {
+                            label: 'Litros Despachados (Real)',
+                            data: litrosReales,
+                            borderColor: '#0284c7',
+                            backgroundColor: 'rgba(2, 132, 199, 0.15)',
+                            fill: true,
+                            tension: 0.25,
+                            pointRadius: 5
+                        },
+                        {
+                            label: 'Tendencia Regresión Lineal',
+                            data: lineaTendencia,
+                            borderColor: '#f59e0b',
+                            borderDash: [6, 6],
+                            borderWidth: 2,
+                            pointRadius: 0,
+                            fill: false
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    scales: {
+                        y: { beginAtZero: true }
+                    }
+                }
+            });
+        }
+
+        function renderizarGraficoParticipacion(lista) {
+            const labels = lista.map(c => `${c.combustible} (${c.participacion_pct}%)`);
+            const valores = lista.map(c => c.litros);
+
+            const ctx = document.getElementById('graficoParticipacion').getContext('2d');
+            if (chartParticipacion) {
+                chartParticipacion.data.labels = labels;
+                chartParticipacion.data.datasets[0].data = valores;
+                chartParticipacion.update();
+                return;
+            }
+
+            chartParticipacion = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        data: valores,
+                        backgroundColor: ['#38bdf8', '#10b981', '#6366f1', '#f59e0b', '#ef4444']
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        legend: { position: 'bottom' }
+                    }
+                }
+            });
+        }
+
+        function renderizarTablaPlayeros(lista) {
+            const tbody = document.getElementById('tablaRendimientoPlayeros');
+            if (lista.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted">Sin datos registrados</td></tr>';
+                return;
+            }
+            tbody.innerHTML = lista.map(p => `
+                <tr>
+                    <td class="fw-semibold">${p.playero}</td>
+                    <td>${p.operaciones}</td>
+                    <td class="text-success fw-bold">${Number(p.litros).toFixed(2)} L</td>
+                    <td>Gs. ${Number(p.ticket_promedio).toLocaleString('es-PY')}</td>
+                    <td>Gs. ${Number(p.monto).toLocaleString('es-PY')}</td>
+                </tr>
+            `).join('');
+        }
+
+        function renderizarTablaAnomalias(lista) {
+            const tbody = document.getElementById('tablaAnomalias');
+            if (lista.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted">Aún no hay despachos aprobados para analizar</td></tr>';
+                return;
+            }
+            tbody.innerHTML = lista.map(a => `
+                <tr>
+                    <td>#${a.id}</td>
+                    <td>${a.playero}</td>
+                    <td><span class="badge bg-dark">${a.combustible}</span></td>
+                    <td>${Number(a.litros).toFixed(2)} L</td>
+                    <td>Gs. ${Number(a.monto).toLocaleString('es-PY')}</td>
+                    <td class="fw-semibold">${a.z_score} σ</td>
+                    <td>
+                        <span class="badge ${a.alerta ? 'bg-warning text-dark' : 'bg-success'}">
+                            ${a.clasificacion}
+                        </span>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        cargarMetricasML();
+        setInterval(cargarMetricasML, 3000);
+    </script>
+</body>
+</html>
